@@ -178,8 +178,15 @@ class GeneratedCodeTests(unittest.TestCase):
         self.assertIn("x", result["error"])
 
     def test_match_path_remains_plain_text(self):
-        self.assertEqual(self.run_match("/home/news", "No path", "Read /HOME/NEWS today")["matches"],
-                         ["Read /HOME/NEWS today"])
+        # Each of these ends in letters that are partly flags.
+        for path in ("/home/news", "/home/music", "/docs/guides", "/build/dist", "/home/dev"):
+            with self.subTest(path=path):
+                there = f"Read {path.upper()} today"
+                self.assertEqual(self.run_match(path, path.split("/")[1], there)["matches"], [there])
+
+    def test_match_says_how_to_look_for_a_short_path(self):
+        self.assertIn("leave out the first /", self.run_match("/users/id", "users")["error"])
+        self.assertEqual(self.run_match("users/id", "users", "/users/id")["matches"], ["/users/id"])
 
     def test_refs_map_to_aria_ref_selectors(self):
         code = listen.install_code({"name": "inbox", "target": "f1e7"})

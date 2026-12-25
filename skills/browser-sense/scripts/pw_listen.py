@@ -340,12 +340,20 @@ INSTALL_JS = r"""
     if (!target) return { error: 'target not found' };
     let matcher = null;
     if (cfg.match) {
-      const literal = /^\/([\s\S]+)\/([imsuy]*)$/.exec(cfg.match);
+      // Recognize regular-expression flags (including one mistyped flag), but
+      // do not mistake a normal path such as /home/news for a regex.
+      const literal = /^\/([\s\S]+)\/([dgimsuvy]*[a-zA-Z]?[dgimsuvy]*)$/.exec(cfg.match);
       if (literal) {
+        const flags = literal[2];
+        const invalid = flags.match(/[^dgimsuvy]/);
+        if (invalid) return { error: `invalid --match regex flag: ${invalid[0]}` };
+        if (new Set(flags).size !== flags.length) return { error: `duplicate --match regex flag in ${flags}` };
         let re;
-        try { re = new RegExp(literal[1], literal[2]); }
+        // A listener tests each change independently; global matching would
+        // otherwise carry lastIndex into the next change.
+        try { re = new RegExp(literal[1], flags.replace('g', '')); }
         catch (error) { return { error: `invalid --match regex: ${error.message}` }; }
-        matcher = text => re.test(text);
+        matcher = text => { re.lastIndex = 0; return re.test(text); };
       } else {
         const needle = cfg.match.toLowerCase();
         matcher = text => text.toLowerCase().includes(needle);
